@@ -61,12 +61,10 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
 
         this.getCommand("shtoast").setExecutor(this);
         this.getCommand("shtoast").setTabCompleter(this);
-        getLogger().info("SHToast enabled and hooked into UltimateAdvancementAPI!");
     }
 
     @Override
     public void onDisable() {
-        getLogger().info("SHToast disabled!");
     }
 
     /**
@@ -156,7 +154,7 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
             if (player == null && network != null) {
                 // Connecté sur un autre serveur : son serveur affiche le toast à sa place
                 if (network.relay(targetArg, name -> "shtoast " + itemName + " " + typeArg + " " + name + " " + messageContent)) {
-                    sender.sendMessage(messages.get("sent"));
+                    if (!(sender instanceof org.bukkit.command.ConsoleCommandSender || sender instanceof org.bukkit.command.RemoteConsoleCommandSender)) sender.sendMessage(messages.get("sent"));
                     return true;
                 }
             }
@@ -184,7 +182,7 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
                 toast.addProperty("message", messageContent);
                 network.broadcast(toast);
             }
-            sender.sendMessage(messages.get("sent"));
+            if (!(sender instanceof org.bukkit.command.ConsoleCommandSender || sender instanceof org.bukkit.command.RemoteConsoleCommandSender)) sender.sendMessage(messages.get("sent"));
         } catch (Throwable t) { // Attraper Throwable pour inclure les Errors critiques
             sender.sendMessage(messages.get("internal-error"));
             getLogger().log(Level.SEVERE, "Erreur lors de l'appel à sendToast (UltimateAdvancementAPI):", t);

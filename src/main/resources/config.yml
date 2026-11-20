@@ -5,6 +5,7 @@
 #       item     matériau de l'icône (ex. diamond)
 #       type     TASK, GOAL ou CHALLENGE
 #       joueur   pseudo du joueur, ou global pour tous les joueurs en ligne
+#       Depuis la console, seules les erreurs sont affichées.
 #   /shtoast reload     Relit config.yml et messages.yml (un fichier illisible laisse tout en place).
 #
 # Permissions :
