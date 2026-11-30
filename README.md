@@ -23,7 +23,7 @@ Avec **SHNetwork** (facultatif), le toast d'un joueur connecté sur un autre ser
 ## Dépendances
 
 - Obligatoires : `UltimateAdvancementAPI`
-- Facultatives : `SHNetwork`
+- Optionnelles : `SHNetwork`
 
 ## Commandes
 
@@ -42,7 +42,7 @@ Avec **SHNetwork** (facultatif), le toast d'un joueur connecté sur un autre ser
 
 ## Configuration
 
-Fichiers par défaut :
+Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :
 
 <pre>
 plugins/SHToast/
