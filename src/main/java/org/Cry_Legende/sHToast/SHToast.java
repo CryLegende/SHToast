@@ -12,13 +12,16 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -33,6 +36,7 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
     private static final String PERMISSION_RELOAD = "shtoast.admin.reload";
     private UltimateAdvancementAPI ultimateApi;
     private Messages messages;
+    private volatile FileConfiguration settings;
     /** Joueurs des autres serveurs du réseau ; null sans SHNetwork. */
     private ToastNetwork network;
     /** Valeur de reseau.actif au démarrage : le mode réseau ne se branche ni ne se débranche à chaud. */
@@ -54,8 +58,13 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
             return;
         }
 
-        saveDefaultConfig();
-        networkConfigured = getConfig().getBoolean("reseau.actif", true);
+        try {
+            settings = read(this, "config.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().severe("config.yml illisible, valeurs du jar utilisées : " + e.getMessage());
+            settings = jarOnly(this, "config.yml");
+        }
+        networkConfigured = settings.getBoolean("reseau.actif", true);
         messages = new Messages(this);
         enableNetwork();
 
@@ -72,7 +81,7 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
      * n'est résolue qu'ici : sans lui, rien n'est chargé et les toasts restent locaux.
      */
     private void enableNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return;
+        if (!settings.getBoolean("reseau.actif", true)) return;
         if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
         try {
             ToastNetwork net = ShNetworkToasts.open();
@@ -203,35 +212,54 @@ public class SHToast extends JavaPlugin implements CommandExecutor, TabCompleter
     }
 
     /**
-     * Relit config.yml et messages.yml. Un fichier illisible laisse tout en place. reseau.actif ne se relit qu'au
-     * démarrage : si sa valeur a changé, le message le dit.
+     * Relit config.yml et messages.yml, en y ajoutant les options nouvelles du jar. Un fichier illisible laisse tout
+     * en place. reseau.actif ne se relit qu'au démarrage : si sa valeur a changé, le message le dit.
      */
     private void reload(CommandSender sender) {
-        for (String name : List.of("config.yml", "messages.yml")) {
-            File file = new File(getDataFolder(), name);
-            if (!file.isFile()) {
-                continue;
-            }
-            try {
-                new YamlConfiguration().load(file);
-            } catch (IOException | InvalidConfigurationException e) {
-                String error = String.valueOf(e.getMessage()).replaceAll("\\s+", " ").trim();
-                getLogger().warning(name + " illisible, configuration inchangée : " + error);
-                sender.sendMessage(messages.get("reload-error", "file", name, "error", error));
-                return;
-            }
-        }
-        reloadConfig();
+        FileConfiguration config;
+        FileConfiguration texts;
+        String name = "config.yml";
         try {
-            messages.reload();
+            config = read(this, name);
+            name = "messages.yml";
+            texts = read(this, name);
         } catch (IOException | InvalidConfigurationException e) {
-            sender.sendMessage(messages.get("reload-error", "file", "messages.yml", "error", String.valueOf(e.getMessage())));
+            String error = String.valueOf(e.getMessage()).replaceAll("\\s+", " ").trim();
+            getLogger().warning(name + " illisible, configuration inchangée : " + error);
+            sender.sendMessage(messages.get("reload-error", "file", name, "error", error));
             return;
         }
+        settings = config;
+        messages.use(texts);
         sender.sendMessage(messages.get("reload-done"));
-        if (getConfig().getBoolean("reseau.actif", true) != networkConfigured) {
+        if (settings.getBoolean("reseau.actif", true) != networkConfigured) {
             sender.sendMessage(messages.get("reload-restart"));
         }
+    }
+
+    /**
+     * Lit un fichier du plugin en y ajoutant les options nouvelles du jar. Une erreur YAML est levée telle que le
+     * fichier l'a donnée, sans le nom du fichier que FichierConfig y ajoute.
+     */
+    static YamlConfiguration read(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
+        try {
+            return FichierConfig.charger(plugin, name);
+        } catch (InvalidConfigurationException e) {
+            if (e.getCause() instanceof InvalidConfigurationException cause) {
+                throw cause;
+            }
+            throw e;
+        }
+    }
+
+    /** Fichier vide dont toutes les options prennent la valeur du jar, quand celui du serveur est illisible. */
+    static YamlConfiguration jarOnly(JavaPlugin plugin, String name) {
+        YamlConfiguration empty = new YamlConfiguration();
+        InputStream in = plugin.getResource(name);
+        if (in != null) {
+            empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+        }
+        return empty;
     }
 
     /** Toast général envoyé depuis un autre serveur : affiché à tous les joueurs d'ici. */
